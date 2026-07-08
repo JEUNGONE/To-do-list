@@ -11,6 +11,22 @@ DATA_FILE = os.path.join(BASE_DIR, "todos.json")
 CATEGORIES = ["업무", "개인", "공부"]
 CATEGORY_COLOR = {"업무": "#4c6ef5", "개인": "#12b886", "공부": "#f59f00"}
 CATEGORY_BG = {"업무": "#e8edfd", "개인": "#e3f9f1", "공부": "#fef3d9"}
+AUTO_OPTION = "자동 분류"
+
+# 우선순위: 업무 > 공부 > 개인 (여러 카테고리에 동시에 걸리면 앞쪽이 우선)
+KEYWORD_RULES = {
+    "업무": ["회의", "보고서", "업무", "프로젝트", "미팅", "발표", "출장",
+             "결재", "이메일", "고객", "계약", "회사", "야근", "기획", "상사"],
+    "공부": ["공부", "시험", "숙제", "과제", "강의", "수업", "독서",
+             "자격증", "논문", "복습", "예습", "문제집", "학원"],
+}
+
+
+def detect_category(text):
+    for category, keywords in KEYWORD_RULES.items():
+        if any(keyword in text for keyword in keywords):
+            return category
+    return "개인"
 
 st.set_page_config(page_title="할 일 관리", page_icon="✅", layout="centered")
 
@@ -39,16 +55,22 @@ def add_todo():
     text = st.session_state.new_todo_text.strip()
     if not text:
         return
+    selected = st.session_state.new_todo_category
+    category = detect_category(text) if selected == AUTO_OPTION else selected
+
     st.session_state.todos.append(
         {
             "id": str(uuid.uuid4()),
             "text": text,
-            "category": st.session_state.new_todo_category,
+            "category": category,
             "completed": False,
             "createdAt": datetime.now().isoformat(),
         }
     )
     save_todos(st.session_state.todos)
+
+    if selected == AUTO_OPTION:
+        st.toast(f"'{category}' 카테고리로 자동 분류되었습니다.")
 
 
 def delete_todo(todo_id):
@@ -100,8 +122,8 @@ with st.form("add_form", clear_on_submit=True):
     with col_category:
         st.selectbox(
             "카테고리",
-            CATEGORIES,
-            index=1,
+            [AUTO_OPTION] + CATEGORIES,
+            index=0,
             key="new_todo_category",
             label_visibility="collapsed",
         )
